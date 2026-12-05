@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var settings: AppSettings!
     var model: NotchModel!
     var panel: NotchPanelController!
+    var menu: StatusMenu!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let settings = AppSettings()
@@ -23,6 +24,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model = NotchModel(cap: { MainActor.assumeIsolated { settings.cap } })
         panel = NotchPanelController(rootView: PillView(model: model, settings: settings))
         panel.userWantsVisible = settings.showPill
+        menu = StatusMenu(settings: settings) { [weak self] in
+            guard let self else { return }
+            panel.userWantsVisible = settings.showPill
+            model.refreshAll()                  // re-apply a changed cap right away
+        }
     }
 }
 
