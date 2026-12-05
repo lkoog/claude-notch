@@ -22,6 +22,13 @@ A small always-on-top pill at the top-center of the Mac screen (like the iPhone 
 - Secrets only in .env (never commit); keep .env.example up to date.
 
 ## Decisions
+- Running sessions come from `~/.claude/sessions/<pid>.json` (Claude Code's live registry: cwd, status busy/idle, updatedAt). Undocumented format: parse leniently, drop files whose PID is dead, fall back to counting `claude` processes if the folder disappears. busy = "running", idle = "waiting"; the pill's count is all live sessions.
+- No hooks: they would need writes to ~/.claude, and the registry already gives start/stop/status.
+- Usage = input + output + cache-write tokens from transcript `message.usage`, de-duplicated by message.id + requestId. Cache reads are shown but not counted (about 95% of volume, much cheaper).
+- 5h window approximation: starts at the first message after the previous window expired, floored to the hour. Default cap 1M tokens, user-adjustable in the menu bar.
+- Live updates: FSEvents on sessions/ and projects/ (0.3s latency) plus a 1s timer for sessions and the countdown. Transcripts are read incrementally by byte offset.
+- Overlay: one fixed-size borderless NSPanel at status-bar level, click-through except over the pill (hover tracked with global/local mouse monitors, no Accessibility permission needed). Shown only while `com.anthropic.claudefordesktop` runs.
+- Settings live in the app's own UserDefaults (`io.koog.ClaudeNotch`). Launch at login via SMAppService, only works from the built .app.
 - No official local API exposes plan limit usage: the limit status is an estimate (tokens in the current 5h window vs a configurable cap) and must be labeled as such.
 
 ## Out of scope (v1)
