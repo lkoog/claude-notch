@@ -13,7 +13,7 @@ import Testing
             var done = false
             var watcher: FileWatcher?
             let start = Date()
-            watcher = FileWatcher(paths: [dir]) {
+            watcher = FileWatcher(paths: [dir]) { _ in
                 guard !done else { return }
                 done = true
                 _ = watcher

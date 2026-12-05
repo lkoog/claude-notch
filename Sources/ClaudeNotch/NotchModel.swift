@@ -23,8 +23,8 @@ final class NotchModel {
     init(settings: AppSettings) {
         self.settings = settings
         refreshAll()
-        watcher = FileWatcher(paths: [ClaudePaths.sessions, ClaudePaths.projects]) { [weak self] in
-            MainActor.assumeIsolated { self?.refreshAll() }
+        watcher = FileWatcher(paths: [ClaudePaths.sessions, ClaudePaths.projects]) { [weak self] paths in
+            MainActor.assumeIsolated { self?.filesChanged(paths) }
         }
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
@@ -37,11 +37,26 @@ final class NotchModel {
         refreshUsage()
     }
 
+    /// FSEvents path: only re-read what changed, so a busy session doesn't trigger full scans.
+    private func filesChanged(_ paths: [String]) {
+        now = Date()
+        if paths.contains(where: { $0.hasPrefix(ClaudePaths.sessions.path) }) { refreshSessions() }
+        let transcripts = paths.filter { $0.hasSuffix(".jsonl") }.map { URL(fileURLWithPath: $0) }
+        if !transcripts.isEmpty {
+            usageReader.ingest(transcripts)
+            updateUsageSnapshot()
+        }
+    }
+
     private func tick() {
         ticks += 1
         now = Date()
-        refreshSessions()                     // cheap: a handful of small files
-        if ticks % 5 == 0 { refreshUsage() }  // transcripts: FSEvents normally covers this
+        refreshSessions()                      // cheap: a handful of small files
+        if ticks % 30 == 0 {
+            refreshUsage()                     // safety net: full scan in case an event was missed
+        } else {
+            updateUsageSnapshot()              // keeps the window/reset time current
+        }
     }
 
     private func refreshSessions() {
@@ -52,7 +67,11 @@ final class NotchModel {
     private func refreshUsage() {
         _ = usageReader.refresh(cap: settings.effectiveCap, now: now)   // read new lines first
         refreshPlanReading()
-        let u = usageReader.refresh(cap: settings.effectiveCap, now: now)
+        updateUsageSnapshot()
+    }
+
+    private func updateUsageSnapshot() {
+        let u = usageReader.snapshot(cap: settings.effectiveCap, now: now)
         if u != usage { usage = u }
     }
 

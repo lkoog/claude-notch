@@ -27,12 +27,16 @@ public struct UsageEntry: Equatable, Sendable {
         )
     }
 
-    static func parseDate(_ s: String) -> Date? {
+    // ISO8601DateFormatter is thread-safe and expensive to create, so build it once.
+    nonisolated(unsafe) private static let fractional: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let d = f.date(from: s) { return d }
-        f.formatOptions = [.withInternetDateTime]
-        return f.date(from: s)
+        return f
+    }()
+    nonisolated(unsafe) private static let whole = ISO8601DateFormatter()
+
+    static func parseDate(_ s: String) -> Date? {
+        fractional.date(from: s) ?? whole.date(from: s)
     }
 }
 
@@ -88,11 +92,21 @@ public final class UsageReader {
 
     public init(projectsDir: URL = ClaudePaths.projects) { self.projectsDir = projectsDir }
 
+    /// Full pass: finds every recently modified transcript and reads its new lines.
     public func refresh(cap: Int, now: Date = Date()) -> UsageSnapshot {
         let cutoff = now.addingTimeInterval(-horizon)
         for file in jsonlFiles(modifiedAfter: cutoff) { readNewLines(file) }
         entries = entries.filter { $0.value.timestamp >= cutoff }
-        return UsageWindow.snapshot(entries: Array(entries.values), cap: cap, now: now)
+        return snapshot(cap: cap, now: now)
+    }
+
+    /// Cheap pass for file-change events: reads only the given transcripts.
+    public func ingest(_ files: [URL]) {
+        for f in files where f.pathExtension == "jsonl" { readNewLines(f) }
+    }
+
+    public func snapshot(cap: Int, now: Date = Date()) -> UsageSnapshot {
+        UsageWindow.snapshot(entries: Array(entries.values), cap: cap, now: now)
     }
 
     /// Tokens counted in the window that was active at `date`, using entries already read.
