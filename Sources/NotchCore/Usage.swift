@@ -95,6 +95,14 @@ public final class UsageReader {
         return UsageWindow.snapshot(entries: Array(entries.values), cap: cap, now: now)
     }
 
+    /// Tokens counted in the window that was active at `date`, using entries already read.
+    /// nil if `date` is older than the kept history (then we can't tell).
+    public func tokens(at date: Date, now: Date = Date()) -> Int? {
+        guard date >= now.addingTimeInterval(-horizon) else { return nil }
+        let snap = UsageWindow.snapshot(entries: Array(entries.values), cap: 0, now: date)
+        return snap.windowStart == nil ? nil : snap.tokens
+    }
+
     private func jsonlFiles(modifiedAfter cutoff: Date) -> [URL] {
         let keys: [URLResourceKey] = [.contentModificationDateKey, .isRegularFileKey]
         guard let e = FileManager.default.enumerator(at: projectsDir, includingPropertiesForKeys: keys) else { return [] }

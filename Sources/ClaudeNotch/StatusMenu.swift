@@ -23,7 +23,11 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         menu.removeAllItems()
         add(menu, "Show pill", #selector(toggleShow), on: settings.showPill)
 
-        let capItem = NSMenuItem(title: "Usage cap (estimate): \(Format.tokens(settings.cap)) tokens", action: nil, keyEquivalent: "")
+        add(menu, "Auto cap from Claude app reading", #selector(toggleAutoCap), on: settings.autoCap)
+        let capTitle = settings.usingCalibratedCap
+            ? "Usage cap: \(Format.tokens(settings.effectiveCap)) (auto), manual: \(Format.tokens(settings.cap))"
+            : "Usage cap (estimate): \(Format.tokens(settings.cap)) tokens"
+        let capItem = NSMenuItem(title: capTitle, action: nil, keyEquivalent: "")
         let sub = NSMenu()
         for p in capPresets {
             let i = add(sub, Format.tokens(p), #selector(setCap(_:)), on: settings.cap == p)
@@ -50,8 +54,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         return i
     }
 
+    @objc private func toggleAutoCap() { settings.autoCap.toggle(); onChange() }
     @objc private func toggleShow() { settings.showPill.toggle(); onChange() }
-    @objc private func setCap(_ sender: NSMenuItem) { settings.cap = sender.tag; onChange() }
+    @objc private func setCap(_ sender: NSMenuItem) { settings.cap = sender.tag; settings.autoCap = false; onChange() }
 
     @objc private func customCap() {
         let alert = NSAlert()
@@ -66,6 +71,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         if alert.runModal() == .alertFirstButtonReturn,
            let v = Int(field.stringValue.filter(\.isNumber)), v > 0 {
             settings.cap = v
+            settings.autoCap = false   // a manual choice overrides auto-calibration
             onChange()
         }
     }

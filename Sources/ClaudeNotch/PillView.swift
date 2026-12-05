@@ -66,7 +66,8 @@ struct PillView: View {
                 }
             }
             Divider().overlay(Color.white.opacity(0.15))
-            UsageDetails(usage: model.usage, now: model.now)
+            UsageDetails(usage: model.usage, reading: model.planReading,
+                         calibrated: settings.usingCalibratedCap, now: model.now)
         }
     }
 }
@@ -119,6 +120,8 @@ private struct SessionRow: View {
 
 private struct UsageDetails: View {
     let usage: UsageSnapshot
+    let reading: PlanReading?
+    let calibrated: Bool
     let now: Date
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -142,9 +145,21 @@ private struct UsageDetails: View {
                 } else {
                     Text("No active window. It starts with your next message.")
                 }
-                Text("+\(Format.tokens(usage.cacheReadTokens)) cache reads, not counted. Cap is set in the menu bar.")
+                Text("+\(Format.tokens(usage.cacheReadTokens)) cache reads, not counted. "
+                     + (calibrated ? "Cap derived from the Claude app's reading." : "Cap is set in the menu bar."))
             }
             .font(.system(size: 10)).foregroundStyle(.secondary)
+            if let r = reading {
+                // Real numbers from the Claude app, but only as fresh as its last saved sample.
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.seal").font(.system(size: 10))
+                    Text("Claude app: \(r.fiveHourPercent)% of 5h"
+                         + (r.weeklyPercent.map { ", \($0)% of week" } ?? "")
+                         + " · \(r.date.formatted(date: .omitted, time: .shortened)), \(Format.ago(r.date, now: now))")
+                }
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.white.opacity(0.75))
+            }
         }
     }
 }
