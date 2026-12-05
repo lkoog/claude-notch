@@ -17,7 +17,7 @@ struct PillView: View {
         .padding(.horizontal, 14)
         .padding(.top, 8)
         .padding(.bottom, state.expanded ? 14 : 8)
-        .frame(width: state.expanded ? 380 : 220, alignment: .leading)
+        .frame(width: pillWidth, alignment: .leading)
         .background(
             UnevenRoundedRectangle(bottomLeadingRadius: state.expanded ? 22 : 16,
                                    bottomTrailingRadius: state.expanded ? 22 : 16)
@@ -31,6 +31,12 @@ struct PillView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
+    }
+
+    /// On notched screens the pill must be wider than the notch, or its content hides behind the camera.
+    private var pillWidth: CGFloat {
+        let base: CGFloat = state.expanded ? 380 : 220
+        return state.notch.width > 0 ? max(base, state.notch.width + 170) : base
     }
 
     // MARK: Collapsed row (always visible)
@@ -48,7 +54,8 @@ struct PillView: View {
                 Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(.secondary)
             }
         }
-        .frame(height: 18)
+        // Match the notch height so the row sits beside the camera, not under it.
+        .frame(height: max(18, state.notch.height - 16))
     }
 
     // MARK: Expanded details
@@ -74,14 +81,14 @@ struct PillView: View {
 
 private struct StatusDot: View {
     let active: Bool
-    @State private var pulse = false
     var body: some View {
+        // phaseAnimator restarts whenever `active` flips, so the pulse also starts mid-session.
         Circle()
             .fill(active ? Color.green : Color.gray)
             .frame(width: 8, height: 8)
-            .opacity(active && pulse ? 0.45 : 1)
-            .animation(active ? .easeInOut(duration: 0.9).repeatForever(autoreverses: true) : .default, value: pulse)
-            .onAppear { pulse = true }
+            .phaseAnimator(active ? [1.0, 0.4] : [1.0]) { dot, opacity in
+                dot.opacity(opacity)
+            } animation: { _ in .easeInOut(duration: 0.9) }
     }
 }
 

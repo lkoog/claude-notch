@@ -8,6 +8,8 @@ final class PillState {
     var hovering = false
     var pinned = false                 // toggled by click: stays open without hover
     var contentSize = CGSize(width: 220, height: 34)
+    /// Size of the camera housing on notched MacBooks (zero elsewhere); the pill flanks it.
+    var notch: CGSize = .zero
     var expanded: Bool { hovering || pinned }
 }
 
@@ -45,7 +47,7 @@ final class NotchPanelController {
 
     init(rootView: some View) {
         panel = NotchPanel(size: panelSize)
-        let host = NSHostingView(rootView: rootView.environment(state))
+        let host = FirstClickHostingView(rootView: AnyView(rootView.environment(state)))
         host.frame = NSRect(origin: .zero, size: panelSize)
         panel.contentView = host
         position()
@@ -89,6 +91,11 @@ final class NotchPanelController {
     private func position() {
         guard let screen = NSScreen.screens.first else { return }   // primary screen (has the menu bar)
         let f = screen.frame
+        if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
+            state.notch = CGSize(width: f.width - left.width - right.width, height: screen.safeAreaInsets.top)
+        } else {
+            state.notch = .zero
+        }
         panel.setFrameOrigin(NSPoint(x: f.midX - panelSize.width / 2, y: f.maxY - panelSize.height))
     }
 
@@ -108,4 +115,9 @@ final class NotchPanelController {
         // Only the pill itself is clickable; the transparent rest of the panel stays click-through.
         panel.ignoresMouseEvents = !inside
     }
+}
+
+/// Lets the first click on the (never-key) panel reach SwiftUI instead of just focusing the window.
+private final class FirstClickHostingView: NSHostingView<AnyView> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
