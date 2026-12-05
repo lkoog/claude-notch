@@ -12,6 +12,7 @@ public struct ClaudeSession: Identifiable, Equatable, Sendable {
     public let entrypoint: String  // "cli", "claude-desktop", ...
     public let activity: Activity
     public let lastActivity: Date
+    public let startedAt: Date?
 
     public var projectName: String {
         cwd.isEmpty ? name : URL(fileURLWithPath: cwd).lastPathComponent
@@ -46,7 +47,8 @@ public enum SessionReader {
             name: f.name ?? "claude",
             entrypoint: f.entrypoint ?? "unknown",
             activity: f.status == "busy" ? .running : .waiting,
-            lastActivity: last
+            lastActivity: last,
+            startedAt: f.startedAt.map { Date(timeIntervalSince1970: $0 / 1000) }
         )
     }
 
@@ -54,43 +56,47 @@ public enum SessionReader {
     public static func load(
         sessionsDir: URL = ClaudePaths.sessions,
         projectsDir: URL = ClaudePaths.projects,
-        isAlive: (Int32) -> Bool = ProcessProbe.isAlive
+        isAlive: (Int32, Date?) -> Bool = ProcessProbe.isAlive
     ) -> [ClaudeSession] {
         let fm = FileManager.default
         guard let files = try? fm.contentsOfDirectory(at: sessionsDir, includingPropertiesForKeys: nil) else {
             return ProcessProbe.claudeProcesses()
         }
-        let transcripts = transcriptDates(projectsDir)
         var result: [ClaudeSession] = []
         for url in files where url.pathExtension == "json" {
             guard let data = try? Data(contentsOf: url),
                   let probe = parse(data),
-                  isAlive(probe.pid) else { continue }   // stale file of a dead process
-            result.append(parse(data, transcriptModified: transcripts[probe.id]) ?? probe)
+                  isAlive(probe.pid, probe.startedAt) else { continue }   // stale file of a dead process
+            let transcript = transcriptURL(projectsDir: projectsDir, cwd: probe.cwd, sessionId: probe.id)
+            let modified = (try? transcript.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+            result.append(parse(data, transcriptModified: modified) ?? probe)
         }
         return result.sorted { $0.lastActivity > $1.lastActivity }
     }
 
-    /// sessionId -> modification date of its transcript (projects/<slug>/<sessionId>.jsonl).
-    static func transcriptDates(_ projectsDir: URL) -> [String: Date] {
-        let fm = FileManager.default
-        var out: [String: Date] = [:]
-        let dirs = (try? fm.contentsOfDirectory(at: projectsDir, includingPropertiesForKeys: nil)) ?? []
-        for dir in dirs {
-            let files = (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-            for f in files where f.pathExtension == "jsonl" {
-                let date = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
-                if let date { out[f.deletingPathExtension().lastPathComponent] = date }
-            }
-        }
-        return out
+    /// Claude Code stores a session's transcript at projects/<cwd with every non-alphanumeric char as "-">/<sessionId>.jsonl.
+    /// Looking it up directly avoids scanning every project folder once a second.
+    static func transcriptURL(projectsDir: URL, cwd: String, sessionId: String) -> URL {
+        let slug = String(cwd.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" })
+        return projectsDir.appendingPathComponent(slug).appendingPathComponent("\(sessionId).jsonl")
     }
 }
 
 /// Process-level checks, used to drop stale registry files and as a fallback.
 public enum ProcessProbe {
-    public static func isAlive(_ pid: Int32) -> Bool {
-        kill(pid, 0) == 0 || errno == EPERM
+    /// True if `pid` runs and (when known) is the same process that registered the session.
+    /// macOS reuses PIDs, so a leftover file could otherwise match an unrelated new process.
+    public static func isAlive(_ pid: Int32, startedAt: Date?) -> Bool {
+        guard kill(pid, 0) == 0 || errno == EPERM else { return false }
+        guard let startedAt, let procStart = processStart(pid) else { return true }
+        return procStart <= startedAt.addingTimeInterval(2)
+    }
+
+    static func processStart(_ pid: Int32) -> Date? {
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { return nil }
+        return Date(timeIntervalSince1970: Double(info.pbi_start_tvsec) + Double(info.pbi_start_tvusec) / 1_000_000)
     }
 
     /// Fallback: every process whose executable is named "claude" counts as a session.
@@ -98,12 +104,12 @@ public enum ProcessProbe {
         var pids = [pid_t](repeating: 0, count: 4096)
         let n = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))
         guard n > 0 else { return [] }
-        var nameBuf = [CChar](repeating: 0, count: 256)
+        var nameBuf = [UInt8](repeating: 0, count: 256)
         return pids.prefix(Int(n)).compactMap { pid in
-            guard proc_name(pid, &nameBuf, UInt32(nameBuf.count)) > 0,
-                  String(cString: nameBuf) == "claude" else { return nil }
+            let len = proc_name(pid, &nameBuf, UInt32(nameBuf.count))
+            guard len > 0, String(decoding: nameBuf.prefix(Int(len)), as: UTF8.self) == "claude" else { return nil }
             return ClaudeSession(id: "pid-\(pid)", pid: pid, cwd: "", name: "claude (pid \(pid))",
-                                 entrypoint: "unknown", activity: .waiting, lastActivity: Date())
+                                 entrypoint: "unknown", activity: .waiting, lastActivity: Date(), startedAt: nil)
         }
     }
 }

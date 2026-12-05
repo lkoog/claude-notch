@@ -32,6 +32,18 @@ private let idle = #"{"pid":2166,"sessionId":"def","cwd":"/Users/x","status":"id
     try Data(busy.utf8).write(to: dir.appendingPathComponent("6374.json"))
     try Data(idle.utf8).write(to: dir.appendingPathComponent("2166.json"))
     try Data("key".utf8).write(to: dir.appendingPathComponent("6374.abc.key"))
-    let sessions = SessionReader.load(sessionsDir: dir, projectsDir: dir, isAlive: { $0 == 6374 })
+    let sessions = SessionReader.load(sessionsDir: dir, projectsDir: dir, isAlive: { pid, _ in pid == 6374 })
     #expect(sessions.map(\.id) == ["abc"])
+}
+
+@Test func transcriptPathMatchesClaudeCodeSlug() {
+    let url = SessionReader.transcriptURL(projectsDir: URL(fileURLWithPath: "/p"),
+                                          cwd: "/Users/koogl/Documents/ClaudeCode/10 - koog.io", sessionId: "s1")
+    #expect(url.path == "/p/-Users-koogl-Documents-ClaudeCode-10---koog-io/s1.jsonl")
+}
+
+@Test func reusedPidIsNotAlive() {
+    let me = ProcessInfo.processInfo.processIdentifier
+    #expect(ProcessProbe.isAlive(me, startedAt: Date()))                          // registered after start
+    #expect(!ProcessProbe.isAlive(me, startedAt: Date(timeIntervalSince1970: 0))) // file older than process
 }
