@@ -70,6 +70,10 @@ Claude Notch only reads the files listed above, never writes to them, and makes 
 - It relies on internal file formats of Claude Code and the Claude desktop app, which can change with any update.
 - macOS only.
 
+## License
+
+[MIT](LICENSE)
+
 ## Disclaimer
 
 Claude Notch is an independent personal project. It is not affiliated with, endorsed by, or supported by Anthropic. "Claude" is a trademark of Anthropic.
