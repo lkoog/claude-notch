@@ -25,6 +25,7 @@ Local only and read-only: it reads files Claude Code and the Claude desktop app 
 1. Download `ClaudeNotch-<version>.zip` from [Releases](../../releases) and unzip it.
 2. Move **ClaudeNotch.app** to `/Applications`.
 3. The app isn't notarized yet, so macOS blocks the first launch. Open it once, then go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. You only have to do this once.
+   If macOS says the app is damaged, remove the download flag in Terminal: `xattr -dr com.apple.quarantine /Applications/ClaudeNotch.app`
 
 Requires macOS 14 (Sonoma) or later, Apple Silicon or Intel.
 

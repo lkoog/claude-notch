@@ -13,7 +13,9 @@ A small always-on-top pill at the top-center of the Mac screen (like the iPhone 
 ## Commands
 - Run: `make run` (builds build/ClaudeNotch.app and opens it)
 - Test: `make test`
-- Build: `make build` (debug) / `make app` (release .app bundle)
+- Build: `make build` (debug) / `make app` (release .app bundle) / `make release` (universal .app + zip in build/)
+- Icon: `make icon` regenerates Resources/AppIcon.icns from scripts/make-icon.swift
+- Version: bump `VERSION`; build number = git commit count
 
 ## Conventions
 - Keep it simple; no extra dependencies without a reason.
@@ -29,6 +31,10 @@ A small always-on-top pill at the top-center of the Mac screen (like the iPhone 
 - Live updates: FSEvents on sessions/ and projects/ (0.3s latency) plus a 1s timer for sessions and the countdown. Transcripts are read incrementally by byte offset.
 - Overlay: one fixed-size borderless NSPanel at status-bar level, click-through except over the pill (hover tracked with global/local mouse monitors, no Accessibility permission needed). Shown only while `com.anthropic.claudefordesktop` runs.
 - Real reading: the Claude desktop app saves occasional samples (about daily) of the true 5h % (`fh`) and weekly % (`sd`) in `~/Library/Application Support/Claude/plan-usage-history.json` (undocumented). The pill shows the latest one with its age. Auto cap = local tokens in the window at that moment ÷ the reading's %, only if the reading is ≥5% and within the kept history; otherwise the manual cap is used. Caveat: the app's % also includes claude.ai chat usage that local transcripts can't see, so a calibrated cap can come out too low. No live fetch from claude.ai (would need the login, breaks "local only").
+- Notched MacBooks: pill width is at least notch width + 170pt and the header matches the notch height, so content flanks the camera (from NSScreen.auxiliaryTopLeft/RightArea).
+- Release: universal binary built per triple and merged with lipo (multi `--arch` needs full Xcode). Ad-hoc signed with hardened runtime; set SIGN_IDENTITY for a Developer ID. Not notarized yet (needs a paid Apple Developer account).
+- Session liveness also compares the process start time with the session's startedAt, because macOS reuses PIDs.
+- File events re-read only the changed transcripts; a full scan runs every 30s as a safety net.
 - Settings live in the app's own UserDefaults (`io.koog.ClaudeNotch`). Launch at login via SMAppService, only works from the built .app.
 - No official local API exposes plan limit usage: the limit status is an estimate (tokens in the current 5h window vs a configurable cap) and must be labeled as such.
 
