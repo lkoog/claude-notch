@@ -1,4 +1,4 @@
-.PHONY: build test app run clean
+.PHONY: build test app run release icon clean
 build:
 	swift build
 # Command Line Tools (no Xcode) ship Swift Testing outside the default search paths.
@@ -8,6 +8,10 @@ test:
 	swift test $(TEST_FLAGS)
 app:
 	./scripts/bundle.sh
+release:
+	./scripts/bundle.sh --zip
+icon:
+	swift scripts/make-icon.swift
 run: app
 	open build/ClaudeNotch.app
 clean:
