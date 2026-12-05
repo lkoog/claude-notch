@@ -7,7 +7,7 @@ A tiny Dynamic-Island-style pill at the top of your Mac screen that shows **how 
 Local only and read-only: it reads files Claude Code and the Claude desktop app already write on your Mac. No login, no network, no telemetry.
 
 <!-- Screenshots: add docs/screenshots/collapsed.png and expanded.png (Cmd+Shift+4, then Space to grab a window). -->
-|!<img width="389" height="219" alt="image" src="https://github.com/user-attachments/assets/6dbe374e-3340-40f2-aae1-30f735277dac" />|
+<img width="389" height="219" alt="image" src="https://github.com/user-attachments/assets/6dbe374e-3340-40f2-aae1-30f735277dac" />
 
 ## Features
 
