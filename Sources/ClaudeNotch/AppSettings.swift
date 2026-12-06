@@ -16,8 +16,10 @@ final class AppSettings {
     var calibratedCap: Int? { didSet { d.set(calibratedCap, forKey: "calibratedCap") } }
     var calibratedFrom: Date? { didSet { d.set(calibratedFrom, forKey: "calibratedFrom") } }
 
-    var effectiveCap: Int { autoCap ? (calibratedCap ?? cap) : cap }
-    var usingCalibratedCap: Bool { autoCap && calibratedCap != nil }
+    /// A reading can only prove the cap is at least `implied`: the app's % also counts claude.ai
+    /// usage we can't see, which makes implied caps too low, never too high. So auto mode only raises the cap.
+    var effectiveCap: Int { autoCap ? max(cap, calibratedCap ?? 0) : cap }
+    var usingCalibratedCap: Bool { autoCap && (calibratedCap ?? 0) > cap }
 
     init() {
         cap = d.object(forKey: "cap") as? Int ?? Self.defaultCap

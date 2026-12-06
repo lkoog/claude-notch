@@ -82,7 +82,7 @@ final class NotchModel {
         guard let r, r.date != settings.calibratedFrom,
               let tokens = usageReader.tokens(at: r.date, now: now),
               let cap = r.impliedCap(tokensAtReading: tokens) else { return }
-        settings.calibratedCap = cap
         settings.calibratedFrom = r.date
+        settings.calibratedCap = max(settings.calibratedCap ?? 0, cap)   // keep the highest lower bound
     }
 }
