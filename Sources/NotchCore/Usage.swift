@@ -113,8 +113,7 @@ public final class UsageReader {
     /// nil if `date` is older than the kept history (then we can't tell).
     public func tokens(at date: Date, now: Date = Date()) -> Int? {
         guard date >= now.addingTimeInterval(-horizon) else { return nil }
-        let snap = UsageWindow.snapshot(entries: Array(entries.values), cap: 0, now: date)
-        return snap.windowStart == nil ? nil : snap.tokens
+        return UsageWindow.snapshot(entries: Array(entries.values), cap: 0, now: date).tokens  // 0 = no window then
     }
 
     private func jsonlFiles(modifiedAfter cutoff: Date) -> [URL] {

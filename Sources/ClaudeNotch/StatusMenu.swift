@@ -1,4 +1,5 @@
 import AppKit
+import NotchCore
 import ServiceManagement
 
 /// Menu-bar item with the settings: show/hide pill, usage cap, launch at login.
@@ -7,10 +8,12 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let settings: AppSettings
     private let onChange: () -> Void
+    private let diagnosticsExtra: () -> [String]
     private let capPresets = [250_000, 500_000, 1_000_000, 2_000_000, 5_000_000]
 
-    init(settings: AppSettings, onChange: @escaping () -> Void) {
+    init(settings: AppSettings, diagnostics: @escaping () -> [String], onChange: @escaping () -> Void) {
         self.settings = settings
+        self.diagnosticsExtra = diagnostics
         self.onChange = onChange
         super.init()
         item.button?.image = NSImage(systemSymbolName: "capsule.fill", accessibilityDescription: "Claude Notch")
@@ -42,6 +45,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         add(menu, status == .requiresApproval ? "Launch at login (approve in System Settings)" : "Launch at login",
             #selector(toggleLogin), on: status == .enabled)
         menu.addItem(.separator())
+        add(menu, "Diagnostics…", #selector(showDiagnostics), on: false)
         menu.addItem(NSMenuItem(title: "Quit Claude Notch", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     }
 
@@ -52,6 +56,15 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         i.state = on ? .on : .off
         menu.addItem(i)
         return i
+    }
+
+    /// Writes the report to ~/Library/Logs/ClaudeNotch/diagnostics.txt and opens it.
+    @objc private func showDiagnostics() {
+        let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/ClaudeNotch")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let file = dir.appendingPathComponent("diagnostics.txt")
+        try? Diagnostics.report(extra: diagnosticsExtra()).write(to: file, atomically: true, encoding: .utf8)
+        NSWorkspace.shared.open(file)
     }
 
     @objc private func toggleAutoCap() { settings.autoCap.toggle(); onChange() }

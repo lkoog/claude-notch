@@ -1,18 +1,9 @@
 import AppKit
 import NotchCore
 
-// `ClaudeNotch --dump` prints what the app sees and exits (handy for debugging data sources).
+// `ClaudeNotch --dump` prints the diagnostics report and exits (same as the menu's "Diagnostics…").
 if CommandLine.arguments.contains("--dump") {
-    for s in SessionReader.load() {
-        print("\(s.activity.rawValue)\t\(s.projectName)\t\(s.entrypoint)\t\(s.lastActivity)")
-    }
-    let reader = UsageReader()
-    let u = reader.refresh(cap: AppSettings.defaultCap)
-    if let r = PlanReading.load() {
-        let t = reader.tokens(at: r.date)
-        print("claude app reading: \(r.fiveHourPercent)% (5h), \(r.weeklyPercent ?? -1)% (week) at \(r.date); local tokens then: \(t.map(String.init) ?? "n/a"); implied cap: \(t.flatMap { r.impliedCap(tokensAtReading: $0) }.map(String.init) ?? "n/a")")
-    }
-    print("usage: \(u.tokens) tokens (+\(u.cacheReadTokens) cache reads), window \(String(describing: u.windowStart)) -> reset \(String(describing: u.resetAt)), est. \(Int(u.fraction * 100))%")
+    print(Diagnostics.report())
     exit(0)
 }
 
@@ -29,11 +20,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model = NotchModel(settings: settings)
         panel = NotchPanelController(rootView: PillView(model: model, settings: settings))
         panel.userWantsVisible = settings.showPill
-        menu = StatusMenu(settings: settings) { [weak self] in
+        LoginItem.enableOnFirstLaunch()
+        menu = StatusMenu(settings: settings, diagnostics: { [weak self] in self?.diagnosticsExtra() ?? [] }) { [weak self] in
             guard let self else { return }
             panel.userWantsVisible = settings.showPill
             model.refreshAll()                  // re-apply a changed cap right away
         }
+    }
+
+    /// App-side state for the diagnostics report (what the pill shows right now and why).
+    func diagnosticsExtra() -> [String] {
+        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+        return [
+            "version \(v), app at \(Bundle.main.bundlePath)",
+            "launch at login: \(LoginItem.statusText)",
+            "Claude desktop app running: \(panel.claudeIsRunning ? "yes" : "no") · show pill: \(settings.showPill ? "on" : "off")",
+            "pill shows: \(model.runningCount) sessions, \(model.usage.tokens) tokens of cap \(model.usage.cap) (~\(Int(model.usage.fraction * 100))%)",
+            "cap: manual \(settings.cap), auto \(settings.autoCap ? "on" : "off"), learned \(settings.calibratedCap.map(String.init) ?? "–"), used \(settings.effectiveCap)",
+        ]
     }
 }
 
