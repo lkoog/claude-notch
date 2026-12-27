@@ -42,3 +42,11 @@ A small always-on-top pill at the top-center of the Mac screen (like the iPhone 
 
 ## Out of scope (v1)
 - Windows/Linux, cloud sync, notifications, controlling sessions.
+
+## After opening a PR: start the independent check
+
+- Right after opening a PR in this repo (and after pushing new commits to an open PR), start the independent check in a **fresh session**, never in the session that wrote the PR:
+  `create_session` with `source_url` = this repo, `source_revision` = the PR branch, `title` = "Verify <repo>#<n>", `permission_mode` "auto",
+  prompt: "You are the pr-verifier. Follow `agents/pr-verifier.md` from lkoog/claude-config (main) exactly: attach lkoog/claude-config with add_repo (access "read") first. Check lkoog/<repo>#<n>, head SHA <sha>. Never merge, push, commit or publish."
+- Don't wait for the result; tell Lukas the check is running. If `create_session` isn't available (e.g. a local session on the Mac), say so in the PR description; the daily PR-orchestrator run catches it.
+- Lukas merges only once the PR has the `verified` label. `changes-requested` means: fix first, then a new check.
